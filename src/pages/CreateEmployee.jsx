@@ -4,175 +4,127 @@ import { useNavigate } from "react-router-dom";
 import api from "../apis/Apis";
 
 function CreateEmployee() {
-  const submitLabel = "Create Employee";
   const [departments, setDepartments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
-
   const [surname, setSurname] = useState("");
   const [givenName, setGivenName] = useState("");
   const [salary, setSalary] = useState("");
   const [gender, setGender] = useState("Male");
   const [birthdate, setBirthdate] = useState("");
   const [departmentId, setDepartmentId] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
-    let active = true;
     api("/departments")
-      .then((data) => { if (active) setDepartments(data); })
-      .catch(() => {
-        if (active) setErrorMsg("Cannot load departments. Please start the API server on port 9999 and reload.");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .then(setDepartments)
+      .catch(() => setError("Cannot load departments. Please start the API server."));
   }, []);
 
-  const today = new Date();
-  const maxBirthdate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (saving || loading) return;
-    setErrorMsg("");
-
-    if (
-      !surname.trim() ||
-      !givenName.trim() ||
-      salary === "" ||
-      !Number.isFinite(Number(salary)) ||
-      Number(salary) < 0 ||
-      !birthdate ||
-      !departments.some((department) => String(department.id) === departmentId) ||
-      birthdate > maxBirthdate
-    ) {
-      setErrorMsg("Please fill in all required fields.");
-      return;
-    }
-
-    const payload = {
-      empName: {
-        firstName: givenName.trim(),
-        lastName: surname.trim(),
-      },
-      empSalary: Number(salary),
-      empGender: gender,
-      empBirthdate: birthdate,
-      depId: Number(departmentId),
-      supervisorId: null,
-      dependents: [],
-    };
-
-    setSaving(true);
     try {
+      const employees = await api("/employees");
+      const ids = employees.map((employee) => Number(employee.id)).filter(Number.isInteger);
+      const nextId = String(Math.max(0, ...ids) + 1);
+
       await api("/employees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          id: nextId,
+          empName: { firstName: givenName, lastName: surname },
+          empSalary: Number(salary),
+          empGender: gender,
+          empBirthdate: birthdate,
+          depId: Number(departmentId),
+          supervisorId: null,
+          dependents: [],
+        }),
       });
+
       navigate("/");
     } catch (err) {
-      setErrorMsg("Failed to save employee. Please check server connection.");
-    } finally {
-      setSaving(false);
+      setError("Cannot create employee. Please check the API server.");
     }
-  };
+  }
 
   return (
     <Container className="employee-form" style={{ maxWidth: "600px" }}>
-      <h2 className="mb-4 fw-bold">{submitLabel}</h2>
-      {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
-      {loading && <p role="status">Loading departments...</p>}
+      <h2 className="mb-4 fw-bold">Create Employee</h2>
+      {error && <Alert variant="danger">{error}</Alert>}
       <Form onSubmit={handleSubmit}>
-        <fieldset disabled={saving || loading}>
-        <Form.Group className="mb-3" controlId="surname">
+        <Form.Group className="mb-3" controlId="create-last-name">
           <Form.Label>Last Name (Họ)</Form.Label>
           <Form.Control
-            type="text"
-            placeholder="Enter last name"
             required
             value={surname}
-            onChange={(e) => setSurname(e.target.value)}
+            onChange={(event) => setSurname(event.target.value)}
           />
         </Form.Group>
 
-        <Form.Group className="mb-3" controlId="givenName">
+        <Form.Group className="mb-3" controlId="create-first-name">
           <Form.Label>First Name (Tên)</Form.Label>
           <Form.Control
-            type="text"
-            placeholder="Enter first name"
             required
             value={givenName}
-            onChange={(e) => setGivenName(e.target.value)}
+            onChange={(event) => setGivenName(event.target.value)}
           />
         </Form.Group>
 
-        <Form.Group className="mb-3" controlId="salary">
-          <Form.Label>Salary (Mức lương)</Form.Label>
+        <Form.Group className="mb-3" controlId="create-salary">
+          <Form.Label>Salary (Lương)</Form.Label>
           <Form.Control
+            required
             type="number"
             min="0"
-            placeholder="Enter salary"
-            required
-            step="any"
             value={salary}
-            onChange={(e) => setSalary(e.target.value)}
+            onChange={(event) => setSalary(event.target.value)}
           />
         </Form.Group>
 
-        <Form.Group className="mb-3" controlId="gender">
+        <Form.Group className="mb-3" controlId="create-gender">
           <Form.Label>Gender (Giới tính)</Form.Label>
-          <Form.Select
-            value={gender}
-            onChange={(e) => setGender(e.target.value)}
-          >
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Other">Other</option>
+          <Form.Select value={gender} onChange={(event) => setGender(event.target.value)}>
+            <option value="Male">Male (Nam)</option>
+            <option value="Female">Female (Nữ)</option>
+            <option value="Other">Other (Khác)</option>
           </Form.Select>
         </Form.Group>
 
-        <Form.Group className="mb-3" controlId="birthdate">
-          <Form.Label>Birthdate</Form.Label>
+        <Form.Group className="mb-3" controlId="create-birthdate">
+          <Form.Label>Birthdate (Ngày sinh)</Form.Label>
           <Form.Control
-            type="date"
-            max={maxBirthdate}
             required
+            type="date"
             value={birthdate}
-            onChange={(e) => setBirthdate(e.target.value)}
+            onChange={(event) => setBirthdate(event.target.value)}
           />
         </Form.Group>
 
-        <Form.Group className="mb-4" controlId="departmentId">
+        <Form.Group className="mb-4" controlId="create-department">
           <Form.Label>Department (Phòng ban)</Form.Label>
           <Form.Select
             required
             value={departmentId}
-            onChange={(e) => setDepartmentId(e.target.value)}
+            onChange={(event) => setDepartmentId(event.target.value)}
           >
-            <option value="">-- Select Department --</option>
-            {departments.map((dept) => (
-              <option key={dept.id} value={dept.id}>
-                {dept.depName}
+            <option value="">-- Chọn phòng ban --</option>
+            {departments.map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.depName}
               </option>
             ))}
           </Form.Select>
         </Form.Group>
 
-        <div className="d-flex gap-2">
-          <Button variant="success" type="submit" disabled={saving || loading || departments.length === 0}>
-            {saving ? "Saving..." : submitLabel}
-          </Button>
-          <Button
-            variant="outline-secondary"
-            type="button"
-            onClick={() => navigate("/")}
-          >
-            Cancel
-          </Button>
-        </div>
-        </fieldset>
+        <Button variant="success" type="submit" className="me-2">
+          Create
+        </Button>
+        <Button variant="outline-secondary" type="button" onClick={() => navigate("/")}>
+          Cancel
+        </Button>
       </Form>
     </Container>
   );
